@@ -18,7 +18,7 @@ export default function Marketplace({user}) {
   }
   useEffect(()=>{let live=true;api.get("/receipts/available").then(({data})=>{if(live)setBatches(data.batches);}).catch(err=>{if(live)setError(messageFrom(err));}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[]);
   const q=Number(quantity);
-  const valid=selected!==null&&quantity.trim()!==""&&Number.isFinite(q)&&q>0&&Math.round(q*100)===q*100&&q<=selected.availableTons;
+  const valid=selected!==null&&quantity.trim()!==""&&Number.isFinite(q)&&q>0&&Math.abs(Math.round(q*100) - q*100) < 1e-7&&q<=selected.availableTons;
   const total=valid?Number((q*selected.pricePerTon).toFixed(2)):0;
   function open(batch){setSelected(batch);setQuantity("");setError("");setNotice("");}
   async function purchase(){
