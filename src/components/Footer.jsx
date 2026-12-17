@@ -1,9 +1,3 @@
-function Footer(){
-    return (
-        <>
-         <p className="bg-black text-white p-4 text-center print:hidden">&copy; 2026 AgroVault</p>
-        </>
-    );
+export default function Footer() {
+  return <footer className="border-t border-slate-200 bg-white px-4 py-5 text-center text-sm text-slate-500 print:hidden">© {new Date().getFullYear()} AgroVault · Certified grain, transparent trade.</footer>;
 }
-
-export default Footer;

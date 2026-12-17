@@ -1,50 +1,7 @@
-
-function ReceiptCard({ receipt }) {
-  return (
-    <div className="rounded-lg bg-white p-6 shadow-sm">
-      <h2 className="text-2xl font-bold text-green-800">
-        Electronic Warehouse Receipt
-      </h2>
-
-      <p className="mt-2 text-gray-500">
-        Receipt Code: {receipt.receiptCode}
-      </p>
-
-      <div className="mt-6 space-y-3">
-        <p>
-          <strong>Cooperative:</strong> {receipt.farmerName}
-        </p>
-
-        <p>
-          <strong>Commodity:</strong> {receipt.commodity}
-        </p>
-
-        <p>
-          <strong>Gross Weight:</strong> {receipt.grossWeight}kg
-        </p>
-
-        <p>
-          <strong>Tare Weight:</strong> {receipt.tareWeight}kg
-        </p>
-
-        <p>
-          <strong>Net Weight:</strong> {receipt.netWeightTons} tons
-        </p>
-
-        <p>
-          <strong>Moisture:</strong> {receipt.moisturePercent}%
-        </p>
-
-        <p>
-          <strong>Grade:</strong> {receipt.grade}
-        </p>
-
-        <p>
-          <strong>Storage Bin:</strong> {receipt.storageBin}
-        </p>
-      </div>
-    </div>
-  );
+export default function ReceiptCard({ receipt }) {
+  const entries=[["Depositor",receipt.farmerName],["Commodity",receipt.commodity],["Gross weight",receipt.grossWeight?.toLocaleString("en-NG")+" kg"],["Tare weight",receipt.tareWeight?.toLocaleString("en-NG")+" kg"],["Certified net",receipt.netWeightTons+" metric tons"],["Moisture",receipt.moisturePercent+"%"],["Foreign matter",receipt.foreignMatterPercent+"%"],["Quality grade",receipt.grade],["Storage bin",receipt.storageBin],["Stock remaining",receipt.availableTons+" tons"],["Status",receipt.status]];
+  return <article className="receipt-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="border-b border-emerald-100 bg-emerald-50 px-6 py-7 sm:px-9"><p className="text-xs font-bold uppercase tracking-widest text-emerald-800">AgroVault / Certified grain</p><h1 className="mt-2 text-2xl font-extrabold text-emerald-950 sm:text-3xl">Electronic Warehouse Receipt</h1><p className="mt-2 font-mono text-sm text-emerald-800">{receipt.receiptCode}</p></div>
+    <div className="grid gap-6 p-6 sm:grid-cols-2 sm:p-9"><dl className="grid gap-4">{entries.map(([label,value])=><div key={label} className="border-b border-slate-100 pb-2"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-900">{value}</dd></div>)}</dl><div className="flex flex-col items-center justify-start gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center"><div className="grid h-36 w-36 place-items-center rounded-lg border-2 border-slate-300 bg-white font-mono text-xs text-slate-500">QR PLACEHOLDER</div><p className="text-sm font-semibold">Digital receipt</p><p className="text-xs text-slate-500">QR verification graphic reserved for future integration. Receipt ID: {receipt.id}</p><p className="text-xs text-slate-500">Issued {new Date(receipt.createdAt).toLocaleString("en-NG")}</p></div></div>
+  </article>;
 }
-
-export default ReceiptCard;
