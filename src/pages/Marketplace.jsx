@@ -1,182 +1,45 @@
-import { useState } from "react";
-
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import CommodityCard from "../components/CommodityCard";
+import api, { messageFrom } from "../lib/api";
 
-const initialGrainBatches = [
-  {
-    id: 1,
-    commodity: "Yellow Maize",
-    grade: "GRADE A",
-    moisture: 12.5,
-    availableTons: 4.5,
-    pricePerTon: 250000,
-  },
-  {
-    id: 2,
-    commodity: "Soybeans",
-    grade: "GRADE B",
-    moisture: 14.2,
-    availableTons: 8,
-    pricePerTon: 420000,
-  },
-  {
-    id: 3,
-    commodity: "Paddy Rice",
-    grade: "GRADE A",
-    moisture: 12.8,
-    availableTons: 12,
-    pricePerTon: 350000,
-  },
-  {
-    id: 4,
-    commodity: "White Maize",
-    grade: "GRADE A",
-    moisture: 11.8,
-    availableTons: 6.5,
-    pricePerTon: 275000,
-  },
-];
-
-function MarketPlace() {
-  const [selectedBatch, setSelectedBatch] = useState(null);
-  const [purchaseQuantity, setPurchaseQuantity] = useState("");
-  const [grainBatches, setGrainBatches] = useState(initialGrainBatches);
-
-  const quantity = Number(purchaseQuantity);
-
-  const isValidQuantity =
-    purchaseQuantity.trim() !== "" &&
-    Number.isFinite(quantity) &&
-    quantity > 0 &&
-    selectedBatch !== null &&
-    quantity <= selectedBatch.availableTons;
-
-  const totalPrice = isValidQuantity ? quantity * selectedBatch.pricePerTon : 0;
-
-  function handleBuy(batch) {
-    setSelectedBatch(batch);
-    setPurchaseQuantity("");
+export default function Marketplace({user}) {
+  const navigate=useNavigate();
+  const [batches,setBatches]=useState([]);
+  const [selected,setSelected]=useState(null);
+  const [quantity,setQuantity]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [loading,setLoading]=useState(true);
+  async function refresh(){
+    const {data}=await api.get("/receipts/available");
+    setBatches(data.batches);
   }
-
-
-function handlePurchase() {
-  if (!isValidQuantity || selectedBatch === null) {
-    return;
+  useEffect(()=>{let live=true;api.get("/receipts/available").then(({data})=>{if(live)setBatches(data.batches);}).catch(err=>{if(live)setError(messageFrom(err));}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[]);
+  const q=Number(quantity);
+  const valid=selected!==null&&quantity.trim()!==""&&Number.isFinite(q)&&q>0&&Math.abs(Math.round(q*100) - q*100) < 1e-7&&q<=selected.availableTons;
+  const total=valid?Number((q*selected.pricePerTon).toFixed(2)):0;
+  function open(batch){setSelected(batch);setQuantity("");setError("");setNotice("");}
+  async function purchase(){
+    if(!valid||busy)return;
+    if(!user){navigate("/login");return;}
+    if(user.role!=="BUYER"){setError("Sign in as a buyer to purchase grain.");return;}
+    setBusy(true);setError("");
+    try{
+      const {data}=await api.post("/sales/purchase",{receiptId:selected.id,quantityTons:q});
+      setNotice(`Purchase #${data.sale.id} completed. ₦${data.sale.totalPrice.toLocaleString("en-NG")} recorded.`);
+      setSelected(null);setQuantity("");
+      await refresh();
+    }catch(err){setError(messageFrom(err));try{await refresh();}catch{/* retain error */}}
+    finally{setBusy(false);}
   }
-
-  setGrainBatches((previousBatches) => {
-    return previousBatches.map((batch) => {
-      if (batch.id === selectedBatch.id) {
-        return {
-          ...batch,
-          availableTons: batch.availableTons - quantity,
-        };
-      }
-
-      return batch;
-    });
-  });
-
-  setSelectedBatch(null);
-  setPurchaseQuantity("");
+  return <div className="space-y-7">
+    <div className="rounded-3xl bg-emerald-950 px-6 py-10 text-white sm:px-10"><p className="text-xs font-bold uppercase tracking-widest text-lime-300">Verified commodity exchange</p><h1 className="mt-3 max-w-xl text-3xl font-extrabold sm:text-4xl">Certified grain. Clear prices. Confident purchasing.</h1><p className="mt-3 max-w-xl text-emerald-100">Explore quality-tested warehouse receipts and source grain directly from available inventory.</p></div>
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-extrabold">Available grain batches</h2><p className="muted mt-1 text-sm">Only listed stock with remaining inventory is shown.</p></div><span className="rounded-full bg-emerald-100 px-4 py-2 text-sm font-bold text-emerald-900">{batches.length} batches listed</span></div>
+    {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-900">{notice} <Link className="ml-2 font-semibold underline" to="/sales/history">View history</Link></p>}
+    {error&&!selected&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
+    {loading?<p>Loading warehouse inventory…</p>:batches.length===0?<div className="panel text-center"><p className="text-xl font-bold">No grain batches listed yet</p><p className="muted mt-2">Warehouse staff can issue receipts and list certified stock for sale.</p></div>:<div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{batches.map(batch=><CommodityCard key={batch.id} batch={batch} onBuy={open}/>)}</div>}
+    {selected&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 no-print" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setSelected(null);}}><div role="dialog" aria-modal="true" aria-labelledby="purchase-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Purchase details</p><h2 id="purchase-title" className="mt-1 text-2xl font-extrabold">{selected.commodity}</h2></div><button type="button" aria-label="Close purchase dialog" className="secondary !px-3 !py-2" onClick={()=>setSelected(null)} disabled={busy}>✕</button></div><div className="mt-5 grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4"><div><p className="muted text-sm">Available</p><p className="font-bold">{selected.availableTons} tons</p></div><div><p className="muted text-sm">Price per ton</p><p className="font-bold">₦{selected.pricePerTon.toLocaleString("en-NG")}</p></div></div><div className="mt-5"><label htmlFor="buy-quantity" className="label">Quantity (metric tons)</label><input autoFocus id="buy-quantity" type="number" min="0.01" step="0.01" className="field" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} placeholder="e.g. 2.50"/>{quantity!==""&&!valid&&<p className="mt-2 text-sm text-red-700">Enter a positive quantity (max. two decimal places) within available stock.</p>}</div><div className="mt-5 rounded-xl bg-emerald-50 p-5"><p className="text-sm text-emerald-800">Order total</p><p className="mt-1 text-3xl font-extrabold text-emerald-950">₦{total.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})}</p></div>{error&&<p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}<div className="mt-6 flex flex-wrap gap-3"><button className="primary flex-1" disabled={!valid||busy} onClick={purchase}>{busy?"Processing…":"Execute purchase"}</button><button type="button" className="secondary" onClick={()=>setSelected(null)} disabled={busy}>Cancel</button></div><p className="muted mt-4 text-xs">Purchases are recorded by the server and inventory is checked again before deduction.</p></div></div>}
+  </div>;
 }
-
-
-  return (
-    <div>
-      <h2 className="text-2xl font-bold">Commodity Marketplace</h2>
-      <p className="mt-2 text-gray-600">
-        Browse available certified grain batches.
-      </p>
-      <p className="mt-3 font-medium text-green-800">
-        Total Available Batches: {grainBatches.length}
-      </p>
-      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {grainBatches.map((batch) => {
-          return (
-            <CommodityCard key={batch.id} batch={batch} onBuy={handleBuy} />
-          );
-        })}
-      </div>
-
-      {selectedBatch !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="purchase-title"
-            className="w-full max-w-md rounded-lg bg-white p-6 shadow-lg"
-          >
-            <h3 id="purchase-title" className="text-xl font-bold">
-              Purchase Grain
-            </h3>
-
-            <p className="mt-4">Commodity: {selectedBatch.commodity}</p>
-
-            <p className="mt-2">
-              Available: {selectedBatch.availableTons} tons
-            </p>
-
-            <p className="mt-2">
-              Price per ton: ₦
-              {selectedBatch.pricePerTon.toLocaleString("en-NG")}
-            </p>
-
-            <div className="mt-5">
-              <label htmlFor="purchaseQuantity" className="block font-medium">
-                Quantity to Purchase (tons)
-              </label>
-
-              <input
-                id="purchaseQuantity"
-                type="number"
-                min="0"
-                step="0.01"
-                value={purchaseQuantity}
-                onChange={(event) => setPurchaseQuantity(event.target.value)}
-                placeholder="Enter quantity in tons"
-                className="mt-2 w-full rounded-md border border-gray-300 p-3"
-              />
-            </div>
-
-            {purchaseQuantity !== "" && !isValidQuantity && (
-              <p className="mt-2 text-sm text-red-600">
-                Enter a quantity greater than zero and not exceeding available
-                stock.
-              </p>
-            )}
-
-            <div className="mt-5 rounded-lg bg-green-50 p-4">
-              <p className="text-gray-600">Total Price</p>
-
-              <p className="text-2xl font-bold text-green-800">
-                ₦{totalPrice.toLocaleString("en-NG")}
-              </p>
-            </div>
-
-            <div className="flex flex-col md:flex-row gap-5 mt-5">
-              <button
-                type="button"
-                onClick={handlePurchase}
-                disabled={!isValidQuantity}
-                className="rounded-lg bg-green-800 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-              >
-                Execute Purchase
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedBatch(null)}
-                className="rounded-lg bg-gray-600 px-5 py-3 text-white font-semibold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default MarketPlace;

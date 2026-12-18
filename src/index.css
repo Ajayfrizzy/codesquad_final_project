@@ -1,1 +1,21 @@
 @import "tailwindcss";
+@layer base {
+  body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  button, a, input, select { transition: border-color .15s, background-color .15s, box-shadow .15s; }
+  button:not(:disabled) { cursor: pointer; }
+}
+@layer components {
+  .panel { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7; }
+  .field { @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100; }
+  .label { @apply mb-2 block text-sm font-semibold text-slate-700; }
+  .primary { @apply inline-flex items-center justify-center rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50; }
+  .secondary { @apply inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50; }
+  .muted { @apply text-slate-500; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body, #root, main { background: white !important; color: black !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .receipt-print { border: 0 !important; box-shadow: none !important; }
+  .no-print { display: none !important; }
+}
